@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1a1a2e">
+    <meta name="description" content="NFC智能情绪珠子 - 碰一下，开启AI冥想体验">
+    <title>NFC 智能珠子</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="assets/images/icon-192.png">
+    <style>
+        :root {
+            --obsidian: #1a1a2e;
+            --amethyst: #4a148c;
+            --wood: #5d4037;
+            --agate: #b71c1c;
+            --crystal: #e0e0e0;
+            --bg-dark: #0d0d14;
+            --text-primary: #ffffff;
+            --text-secondary: rgba(255,255,255,0.7);
+            --accent: #7c4dff;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            transition: background 0.5s ease;
+        }
+
+        /* 珠子主题 */
+        body.bead-obsidian { --theme-color: var(--obsidian); --accent: #6366f1; }
+        body.bead-amethyst { --theme-color: var(--amethyst); --accent: #a855f7; }
+        body.bead-wood { --theme-color: var(--wood); --accent: #84cc16; }
+        body.bead-agate { --theme-color: var(--agate); --accent: #f43f5e; }
+        body.bead-crystal { --theme-color: var(--crystal); --accent: #38bdf8; --text-primary: #1a1a2e; --text-secondary: rgba(0,0,0,0.6); --bg-dark: #f5f5f5; }
+
+        /* 启动页 */
+        #splash {
+            position: fixed;
+            inset: 0;
+            background: var(--bg-dark);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            transition: opacity 0.5s ease;
+        }
+
+        #splash.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .splash-bead {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent), transparent);
+            animation: pulse 2s ease-in-out infinite;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            box-shadow: 0 0 60px var(--accent);
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.1); opacity: 1; }
+        }
+
+        .splash-text {
+            margin-top: 24px;
+            font-size: 18px;
+            color: var(--text-secondary);
+        }
+
+        /* 主容器 */
+        #app {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        /* 珠子展示区 */
+        .bead-display {
+            flex: 0 0 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 32px 0;
+        }
+
+        .bead-circle {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--theme-color), var(--accent));
+            box-shadow: 0 0 40px var(--accent);
+            animation: float 3s ease-in-out infinite;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .bead-name {
+            margin-top: 16px;
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        .bead-desc {
+            margin-top: 8px;
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        /* 状态显示 */
+        .status-bar {
+            flex: 0 0 auto;
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 16px 20px;
+            margin-bottom: 24px;
+        }
+
+        .status-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .status-value {
+            font-size: 20px;
+            margin-top: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* 情绪选择 */
+        .emotion-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .section-title {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+        }
+
+        .emotion-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .emotion-btn {
+            aspect-ratio: 1;
+            border: none;
+            border-radius: 16px;
+            background: rgba(255,255,255,0.05);
+            color: var(--text-primary);
+            font-size: 28px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        .emotion-btn span {
+            font-size: 11px;
+            opacity: 0.7;
+        }
+
+        .emotion-btn:active, .emotion-btn.active {
+            background: var(--accent);
+            transform: scale(0.95);
+        }
+
+        /* 音乐控制 */
+        .music-section {
+            flex: 0 0 auto;
+            margin-top: 24px;
+        }
+
+        .music-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 20px;
+            padding: 20px;
+        }
+
+        .music-status {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .music-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .music-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .music-title {
+            font-size: 16px;
+            font-weight: 500;
+        }
+
+        .music-subtitle {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .play-btn {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: none;
+            background: var(--accent);
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        .play-btn:active {
+            transform: scale(0.9);
+        }
+
+        .play-btn.playing {
+            animation: spin 2s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* 呼吸动画区域 */
+        .breath-section {
+            position: fixed;
+            inset: 0;
+            background: var(--bg-dark);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+
+        .breath-section.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .breath-circle {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: var(--accent);
+            opacity: 0.3;
+            animation: breath 8s ease-in-out infinite;
+        }
+
+        @keyframes breath {
+            0%, 100% { transform: scale(0.5); opacity: 0.2; }
+            50% { transform: scale(1.5); opacity: 0.5; }
+        }
+
+        .breath-text {
+            position: absolute;
+            font-size: 24px;
+            font-weight: 500;
+        }
+
+        .breath-close {
+            position: absolute;
+            top: 40px;
+            right: 24px;
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 32px;
+            cursor: pointer;
+        }
+
+        /* 底部提示 */
+        .tip {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 13px;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+
+        /* 响应式 */
+        @media (max-height: 600px) {
+            .bead-circle { width: 80px; height: 80px; font-size: 32px; }
+            .bead-name { font-size: 20px; }
+            #app { padding: 16px; }
+        }
+    </style>
+</head>
+<body class="bead-obsidian">
+    <!-- 启动页 -->
+    <div id="splash">
+        <div class="splash-bead">🔮</div>
+        <div class="splash-text">正在连接珠子...</div>
+    </div>
+
+    <!-- 主应用 -->
+    <div id="app">
+        <!-- 珠子展示 -->
+        <div class="bead-display">
+            <div class="bead-circle" id="beadIcon">🔮</div>
+            <div class="bead-name" id="beadName">黑曜石</div>
+            <div class="bead-desc" id="beadDesc">冥想 · 静心</div>
+        </div>
+
+        <!-- 状态栏 -->
+        <div class="status-bar">
+            <div class="status-label">今日情绪</div>
+            <div class="status-value" id="currentEmotion">
+                <span>👆</span>
+                <span>选择你的情绪</span>
+            </div>
+        </div>
+
+        <!-- 情绪选择 -->
+        <div class="emotion-section">
+            <div class="section-title">选择此刻情绪</div>
+            <div class="emotion-grid">
+                <button class="emotion-btn" data-emotion="calm" data-music="calm">
+                    😌
+                    <span>平静</span>
+                </button>
+                <button class="emotion-btn" data-emotion="anxious" data-music="calm">
+                    😰
+                    <span>焦虑</span>
+                </button>
+                <button class="emotion-btn" data-emotion="happy" data-music="happy">
+                    😊
+                    <span>开心</span>
+                </button>
+                <button class="emotion-btn" data-emotion="sad" data-music="sad">
+                    😢
+                    <span>悲伤</span>
+                </button>
+                <button class="emotion-btn" data-emotion="focus" data-music="focus">
+                    🎯
+                    <span>专注</span>
+                </button>
+                <button class="emotion-btn" data-emotion="tired" data-music="calm">
+                    😴
+                    <span>疲惫</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 音乐控制 -->
+        <div class="music-section">
+            <div class="music-card">
+                <div class="music-status">
+                    <div class="music-info">
+                        <div class="music-icon">🎵</div>
+                        <div>
+                            <div class="music-title" id="musicTitle">等待选择情绪</div>
+                            <div class="music-subtitle" id="musicSubtitle">AI 正在为你准备音乐</div>
+                        </div>
+                    </div>
+                    <button class="play-btn" id="playBtn" disabled>▶</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="tip">碰一下 NFC 珠子，唤醒你的情绪体验</div>
+    </div>
+
+    <!-- 呼吸动画 -->
+    <div class="breath-section" id="breathSection">
+        <button class="breath-close" id="breathClose">×</button>
+        <div class="breath-circle"></div>
+        <div class="breath-text" id="breathText">吸气...</div>
+    </div>
+
+    <!-- 音频元素 -->
+    <audio id="audioPlayer" preload="auto"></audio>
+
+    <script>
+        // 珠子配置
+        const beadConfig = {
+            obsidian: { name: '黑曜石', desc: '冥想 · 静心', icon: '🔮', color: '#6366f1' },
+            amethyst: { name: '紫水晶', desc: '睡眠 · 放松', icon: '💜', color: '#a855f7' },
+            wood: { name: '木珠', desc: '禅修 · AI对话', icon: '🪵', color: '#84cc16' },
+            agate: { name: '红玛瑙', desc: '情绪 · 记录', icon: '❤️', color: '#f43f5e' },
+            crystal: { name: '白水晶', desc: 'AI · 智慧', icon: '✨', color: '#38bdf8' }
+        };
+
+        // 情绪配置
+        const emotionConfig = {
+            calm: { text: '平静', icon: '😌', music: 'ambient-calm.mp3', musicName: '宁静氛围' },
+            anxious: { text: '焦虑', icon: '😰', music: 'breath-guide.mp3', musicName: '呼吸引导' },
+            happy: { text: '开心', icon: '😊', music: 'joyful.mp3', musicName: '愉悦旋律' },
+            sad: { text: '悲伤', icon: '😢', music: 'comfort.mp3', musicName: '安慰旋律' },
+            focus: { text: '专注', icon: '🎯', music: 'focus.mp3', musicName: '专注音乐' },
+            tired: { text: '疲惫', icon: '😴', music: 'rest.mp3', musicName: '休息音乐' }
+        };
+
+        // 状态
+        let currentBead = 'obsidian';
+        let currentEmotion = null;
+        let isPlaying = false;
+        let breathInterval = null;
+
+        // DOM 元素
+        const splash = document.getElementById('splash');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const playBtn = document.getElementById('playBtn');
+        const musicTitle = document.getElementById('musicTitle');
+        const musicSubtitle = document.getElementById('musicSubtitle');
+        const breathSection = document.getElementById('breathSection');
+        const breathText = document.getElementById('breathText');
+        const currentEmotionEl = document.getElementById('currentEmotion');
+
+        // 初始化
+        function init() {
+            // 解析URL参数获取珠子类型
+            const params = new URLSearchParams(window.location.search);
+            const bead = params.get('bead');
+            if (bead && beadConfig[bead]) {
+                currentBead = bead;
+            }
+
+            // 设置珠子主题
+            setBeadTheme(currentBead);
+
+            // 模拟启动
+            setTimeout(() => {
+                splash.classList.add('hidden');
+            }, 1500);
+
+            // 绑定事件
+            bindEvents();
+
+            // 检查是否已安装PWA
+            checkPWA();
+        }
+
+        // 设置珠子主题
+        function setBeadTheme(bead) {
+            const config = beadConfig[bead];
+            document.body.className = `bead-${bead}`;
+            document.getElementById('beadIcon').textContent = config.icon;
+            document.getElementById('beadName').textContent = config.name;
+            document.getElementById('beadDesc').textContent = config.desc;
+            document.querySelector('meta[name="theme-color"]').content = config.color;
+        }
+
+        // 绑定事件
+        function bindEvents() {
+            // 情绪按钮
+            document.querySelectorAll('.emotion-btn').forEach(btn => {
+                btn.addEventListener('click', () => selectEmotion(btn.dataset.emotion, btn));
+            });
+
+            // 播放按钮
+            playBtn.addEventListener('click', togglePlay);
+
+            // 呼吸关闭
+            document.getElementById('breathClose').addEventListener('click', closeBreath);
+
+            // 音频结束
+            audioPlayer.addEventListener('ended', () => {
+                isPlaying = false;
+                playBtn.classList.remove('playing');
+                playBtn.textContent = '▶';
+            });
+        }
+
+        // 选择情绪
+        function selectEmotion(emotion, btn) {
+            // 清除之前的选择
+            document.querySelectorAll('.emotion-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            currentEmotion = emotion;
+            const config = emotionConfig[emotion];
+
+            // 更新状态显示
+            currentEmotionEl.innerHTML = `<span>${config.icon}</span><span>${config.text}</span>`;
+
+            // 更新音乐
+            musicTitle.textContent = config.musicName;
+            musicSubtitle.textContent = getSubtitle(emotion);
+            playBtn.disabled = false;
+
+            // 自动尝试播放
+            playMusic(config.music);
+
+            // 震动反馈
+            if (navigator.vibrate) {
+                navigator.vibrate(50);
+            }
+        }
+
+        // 获取音乐副标题
+        function getSubtitle(emotion) {
+            const subtitles = {
+                calm: '轻柔的自然声音',
+                anxious: '放松身心，缓解焦虑',
+                happy: '欢快的节奏',
+                sad: '温暖的安慰',
+                focus: '帮助你集中注意力',
+                tired: '舒缓的休息音乐'
+            };
+            return subtitles[emotion] || 'AI 为你精选';
+        }
+
+        // 播放音乐
+        function playMusic(musicFile) {
+            // 使用内置的示例音频（实际项目中替换为真实文件）
+            // 这里使用 Web Audio API 生成简单的音调
+            if (window.AudioContext || window.webkitAudioContext) {
+                try {
+                    playTone();
+                } catch(e) {
+                    console.log('Audio play attempted');
+                }
+            }
+
+            isPlaying = true;
+            playBtn.classList.add('playing');
+            playBtn.textContent = '⏸';
+
+            // 显示呼吸动画
+            setTimeout(() => {
+                startBreath();
+            }, 2000);
+        }
+
+        // 使用 Web Audio API 生成简单的音调
+        let audioContext = null;
+        let oscillator = null;
+        let gainNode = null;
+
+        function playTone() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+
+            oscillator = audioContext.createOscillator();
+            gainNode = audioContext.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(440, audioContext.currentTime);
+            gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+
+            oscillator.start();
+
+            // 淡出
+            setTimeout(() => {
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 2);
+                setTimeout(() => oscillator.stop(), 2000);
+            }, 3000);
+        }
+
+        // 切换播放
+        function togglePlay() {
+            if (isPlaying) {
+                stopMusic();
+            } else if (currentEmotion) {
+                playMusic(emotionConfig[currentEmotion].music);
+            }
+        }
+
+        // 停止音乐
+        function stopMusic() {
+            if (oscillator) {
+                oscillator.stop();
+                oscillator = null;
+            }
+            isPlaying = false;
+            playBtn.classList.remove('playing');
+            playBtn.textContent = '▶';
+        }
+
+        // 呼吸动画
+        function startBreath() {
+            breathSection.classList.add('active');
+            let inhaling = true;
+            let count = 4;
+
+            breathText.textContent = '吸气...';
+
+            breathInterval = setInterval(() => {
+                if (inhaling) {
+                    breathText.textContent = `吸气... ${count}`;
+                    count--;
+                    if (count < 1) {
+                        inhaling = false;
+                        count = 4;
+                    }
+                } else {
+                    breathText.textContent = `呼气... ${count}`;
+                    count--;
+                    if (count < 1) {
+                        inhaling = true;
+                        count = 4;
+                    }
+                }
+            }, 1000);
+        }
+
+        // 关闭呼吸
+        function closeBreath() {
+            breathSection.classList.remove('active');
+            if (breathInterval) {
+                clearInterval(breathInterval);
+                breathInterval = null;
+            }
+        }
+
+        // 检查PWA
+        function checkPWA() {
+            if (window.matchMedia('(display-mode: standalone)').matches) {
+                document.querySelector('.tip').textContent = '已添加到主屏幕';
+            }
+        }
+
+        // 页面可见性变化时暂停音乐
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && isPlaying) {
+                stopMusic();
+            }
+        });
+
+        // 启动
+        init();
+
+        // 注册 Service Worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').catch(err => {
+                console.log('SW registration failed:', err);
+            });
+        }
+    </script>
+</body>
+</html>
